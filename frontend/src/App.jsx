@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminLoginPage from './pages/AdminLoginPage';
 import LoginPage from './pages/LoginPage';
 import ParticipantHomePage from './pages/ParticipantHomePage';
@@ -6,6 +7,9 @@ import ParticipantHomePage from './pages/ParticipantHomePage';
 function resolveRoute() {
   const path = window.location.pathname.toLowerCase();
   const hash = window.location.hash.toLowerCase();
+  if (path.startsWith('/admin/dashboard') || hash.startsWith('#/admin/dashboard')) {
+    return 'admin-dashboard';
+  }
   if (path.startsWith('/admin') || hash.startsWith('#/admin')) {
     return 'admin-login';
   }
@@ -27,6 +31,10 @@ export default function App() {
       window.removeEventListener('hashchange', handleRouteChange);
     };
   }, []);
+
+  if (route === 'admin-dashboard') {
+    return <AdminDashboardPage />;
+  }
 
   if (route === 'admin-login') {
     return <AdminLoginPage />;

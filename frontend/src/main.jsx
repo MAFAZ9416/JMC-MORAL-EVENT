@@ -4,6 +4,7 @@ import App from './App';
 import './styles/login.css';
 import './styles/participant-home.css';
 import './styles/admin-login.css';
+import './styles/admin-dashboard.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

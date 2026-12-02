@@ -67,6 +67,9 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        'OPTIONS': {
+            'timeout': 20,
+        },
     }
 }
 
@@ -115,3 +118,9 @@ CORS_ALLOWED_ORIGINS = [
     ).split(',')
     if origin.strip()
 ]
+
+# The URL or URL pattern name where unauthenticated users are sent.
+# Default is '/accounts/login/'
+LOGIN_URL = '/login/'  # or use a named URL pattern like 'login'
+
+

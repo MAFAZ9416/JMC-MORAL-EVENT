@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.contrib.auth.decorators import login_required
 
 from certificates.models import CertificateRecord
 
@@ -53,7 +54,7 @@ class ParticipantLoginView(APIView):
             status=status.HTTP_200_OK,
         )
 
-
+@login_required
 class ParticipantHomeView(APIView):
     """
     GET /home/ (and /api/home/)

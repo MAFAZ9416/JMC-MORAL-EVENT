@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
 import collegeBuildingImg from '../assets/college-building.jpg';
 import CertificateLockedCard from '../components/CertificateLockedCard';
@@ -7,11 +7,38 @@ import ConfirmGenerationModal from '../components/ConfirmGenerationModal';
 import DesktopFooter from '../components/DesktopFooter';
 import EventBranding from '../components/EventBranding';
 import { MandalaPattern } from '../components/CollegeIllustrations';
+import {
+  downloadParticipantCertificate,
+  fetchParticipantHome,
+  generateParticipantCertificate,
+  getAccessToken,
+  logoutParticipant,
+} from '../services/authService';
 
 export default function ParticipantHomePage() {
   const [fullName, setFullName] = useState('');
   const [validationError, setValidationError] = useState('');
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isGenerated, setIsGenerated] = useState(false);
+  const [confirmedName, setConfirmedName] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!getAccessToken()) return;
+    let active = true;
+    fetchParticipantHome()
+      .then((data) => {
+        if (!active) return;
+        setIsGenerated(Boolean(data.certificate_generated));
+        setConfirmedName(data.confirmed_name || '');
+      })
+      .catch(() => {
+        // Leave default locked UI if session is absent or expired.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleFullNameChange = (value) => {
     setFullName(value);
@@ -31,9 +58,43 @@ export default function ParticipantHomePage() {
     setIsConfirmOpen(false);
   };
 
-  const handleConfirmModal = () => {
-    // Frontend-only interaction for now; backend certificate generation will be connected later.
-    setIsConfirmOpen(false);
+  const handleConfirmModal = async () => {
+    const trimmed = fullName.trim();
+    if (!trimmed) {
+      setIsConfirmOpen(false);
+      return;
+    }
+    if (!getAccessToken()) {
+      setIsConfirmOpen(false);
+      setValidationError('Please log in first to generate your certificate.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const data = await generateParticipantCertificate(trimmed);
+      setIsGenerated(Boolean(data.certificate_generated));
+      setConfirmedName(data.confirmed_name || trimmed);
+      setValidationError('');
+    } catch (err) {
+      setValidationError(err.message || 'Unable to generate certificate.');
+    } finally {
+      setIsSubmitting(false);
+      setIsConfirmOpen(false);
+    }
+  };
+
+  const handleDownloadClick = async () => {
+    try {
+      await downloadParticipantCertificate();
+    } catch (err) {
+      setValidationError(err.message || 'Unable to download certificate.');
+    }
+  };
+
+  const handleLogoutClick = async () => {
+    await logoutParticipant();
+    window.location.hash = '#/';
   };
 
   return (
@@ -46,7 +107,9 @@ export default function ParticipantHomePage() {
       <button
         type="button"
         className="home-profile-btn"
-        aria-label="Participant account"
+        aria-label="Log out of participant account"
+        title="Logout"
+        onClick={handleLogoutClick}
       >
         <User className="home-profile-btn__icon" strokeWidth={1.6} aria-hidden="true" />
       </button>
@@ -154,7 +217,11 @@ export default function ParticipantHomePage() {
             fullName={fullName}
             onFullNameChange={handleFullNameChange}
             onGenerateClick={handleGenerateClick}
+            onDownloadClick={handleDownloadClick}
             validationError={validationError}
+            isGenerated={isGenerated}
+            confirmedName={confirmedName}
+            isSubmitting={isSubmitting}
           />
         </section>
       </div>

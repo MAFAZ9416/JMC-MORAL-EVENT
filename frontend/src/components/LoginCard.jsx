@@ -12,6 +12,11 @@ export default function LoginCard() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     const result = await loginParticipant({ email, password });
+    if (result.ok) {
+      setStatusMessage('');
+      window.location.hash = '#/home';
+      return;
+    }
     setStatusMessage(result.message);
   };
 

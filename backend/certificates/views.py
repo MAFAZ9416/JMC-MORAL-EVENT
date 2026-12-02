@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.http import FileResponse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -61,9 +61,9 @@ class CertificateGenerateView(APIView):
                     is_generated=True,
                 )
                 cert.certificate_file.save(filename, ContentFile(pdf_bytes), save=True)
-        except IntegrityError:
+        except (IntegrityError, OperationalError):
             return Response(
-                {'detail': 'Certificate has already been generated and the name is permanently locked.'},
+                {'detail': 'Certificate has already been generated or is being processed.'},
                 status=status.HTTP_409_CONFLICT,
             )
 

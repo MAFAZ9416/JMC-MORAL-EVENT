@@ -2,12 +2,16 @@ import React, { useEffect, useState } from 'react';
 import AdminCertificatesPage from './pages/AdminCertificatesPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminLoginPage from './pages/AdminLoginPage';
+import AdminUsersPage from './pages/AdminUsersPage';
 import LoginPage from './pages/LoginPage';
 import ParticipantHomePage from './pages/ParticipantHomePage';
 
 function resolveRoute() {
   const path = window.location.pathname.toLowerCase();
   const hash = window.location.hash.toLowerCase();
+  if (path.startsWith('/admin/users') || hash.startsWith('#/admin/users')) {
+    return 'admin-users';
+  }
   if (path.startsWith('/admin/certificates') || hash.startsWith('#/admin/certificates')) {
     return 'admin-certificates';
   }
@@ -35,6 +39,10 @@ export default function App() {
       window.removeEventListener('hashchange', handleRouteChange);
     };
   }, []);
+
+  if (route === 'admin-users') {
+    return <AdminUsersPage />;
+  }
 
   if (route === 'admin-certificates') {
     return <AdminCertificatesPage />;

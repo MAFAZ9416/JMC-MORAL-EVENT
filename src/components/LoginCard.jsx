@@ -1,0 +1,119 @@
+import React, { useState } from 'react';
+import { ArrowRight, Eye, EyeOff, GraduationCap, Lock, Mail } from 'lucide-react';
+import { CollegeLineArt } from './CollegeIllustrations';
+import { loginParticipant } from '../services/authService';
+
+export default function LoginCard() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const result = await loginParticipant({ email, password });
+    setStatusMessage(result.message);
+  };
+
+  return (
+    <div className="login-card">
+      {/* Desktop-only top graduation cap divider */}
+      <div className="login-card__top-emblem" aria-hidden="true">
+        <span className="login-card__emblem-line" />
+        <GraduationCap className="login-card__cap-icon" strokeWidth={1.75} />
+        <span className="login-card__emblem-line" />
+      </div>
+
+      <div className="login-card__header">
+        <h2 className="login-card__title">Login</h2>
+        <span className="login-card__title-bar" aria-hidden="true" />
+        <p className="login-card__subtitle">
+          Access your participation certificate
+          <br />
+          through your mail and password.
+        </p>
+      </div>
+
+      <form className="login-form" onSubmit={handleSubmit} noValidate>
+        <div className="login-form__field">
+          <label className="login-form__label" htmlFor="participant-email">
+            <Mail className="login-form__label-icon" strokeWidth={1.8} aria-hidden="true" />
+            <span>Email Address</span>
+          </label>
+          <input
+            id="participant-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (statusMessage) setStatusMessage('');
+            }}
+            placeholder="Enter your registered email"
+            className="login-form__input"
+          />
+        </div>
+
+        <div className="login-form__field">
+          <label className="login-form__label" htmlFor="participant-password">
+            <Lock className="login-form__label-icon" strokeWidth={1.8} aria-hidden="true" />
+            <span>Password</span>
+          </label>
+          <div className="login-form__password-wrap">
+            <input
+              id="participant-password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (statusMessage) setStatusMessage('');
+              }}
+              placeholder="Enter your password"
+              className="login-form__input login-form__input--password"
+            />
+            <button
+              type="button"
+              className="login-form__toggle-btn"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? (
+                <EyeOff className="login-form__eye-icon" strokeWidth={1.8} />
+              ) : (
+                <Eye className="login-form__eye-icon" strokeWidth={1.8} />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {statusMessage && (
+          <p className="login-form__status" role="status">
+            {statusMessage}
+          </p>
+        )}
+
+        <button type="submit" className="login-form__submit">
+          <span>Login</span>
+          <ArrowRight className="login-form__submit-arrow" strokeWidth={2} aria-hidden="true" />
+        </button>
+      </form>
+
+      {/* Desktop-only bottom college line art inside card */}
+      <div className="login-card__footer">
+        <CollegeLineArt variant="light" className="login-card__building-art" />
+        <p className="login-card__college-name">JAMAL MOHAMED COLLEGE (AUTONOMOUS)</p>
+        <div className="login-card__college-city-row">
+          <span className="login-card__city-line" aria-hidden="true" />
+          <p className="login-card__college-city">TIRUCHIRAPPALLI</p>
+          <span className="login-card__city-line" aria-hidden="true" />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,9 @@
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+
+User = get_user_model()
 
 
 class ParticipantLoginSerializer(serializers.Serializer):
@@ -11,3 +16,36 @@ class ParticipantLoginSerializer(serializers.Serializer):
 
 class ParticipantLogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField(required=False, allow_blank=False)
+
+
+class AdminCreateParticipantSerializer(serializers.Serializer):
+    full_name = serializers.CharField(required=True, allow_blank=False, max_length=120, trim_whitespace=True)
+    email = serializers.EmailField(required=True, allow_blank=False, max_length=254)
+    password = serializers.CharField(required=True, allow_blank=False, write_only=True, trim_whitespace=False)
+    confirm_password = serializers.CharField(required=True, allow_blank=False, write_only=True, trim_whitespace=False)
+
+    def validate_full_name(self, value):
+        cleaned = ' '.join(value.split())
+        if not cleaned:
+            raise serializers.ValidationError('Full name is required.')
+        return cleaned
+
+    def validate_email(self, value):
+        normalized = value.strip().lower()
+        if User.objects.filter(email__iexact=normalized).exists():
+            raise serializers.ValidationError('An account with this email address already exists.')
+        return normalized
+
+    def validate(self, attrs):
+        password = attrs.get('password', '')
+        confirm_password = attrs.get('confirm_password', '')
+        if password != confirm_password:
+            raise serializers.ValidationError({'confirm_password': ['Passwords do not match.']})
+
+        temp_user = User(email=attrs.get('email', ''), full_name=attrs.get('full_name', ''))
+        try:
+            validate_password(password, user=temp_user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({'password': list(exc.messages)})
+
+        return attrs

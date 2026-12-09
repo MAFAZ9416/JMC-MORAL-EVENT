@@ -139,3 +139,28 @@ export async function logoutParticipant() {
     clearAuthTokens();
   }
 }
+
+export async function createParticipantByAdmin({ fullName, email, password, confirmPassword }) {
+  const response = await fetch(`${API_BASE_URL}/api/admin/users/`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify({
+      full_name: fullName.trim(),
+      email: email.trim(),
+      password,
+      confirm_password: confirmPassword,
+    }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.detail || 'Unable to create participant account.');
+    error.status = response.status;
+    error.fieldErrors = data.errors || {};
+    throw error;
+  }
+  return data;
+}

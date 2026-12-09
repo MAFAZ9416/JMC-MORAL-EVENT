@@ -54,6 +54,14 @@ class ParticipantAuthTests(APITestCase):
         response = self.client.get('/api/home/')
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_home_returns_participant_status_for_authenticated_user(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get('/api/home/')
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['email'], self.email)
+        self.assertFalse(response.data['certificate_generated'])
+
     def test_home_rejects_invalid_token(self):
         self.client.credentials(HTTP_AUTHORIZATION='Bearer invalid.jwt.token')
         response = self.client.get('/api/home/')
@@ -75,3 +83,106 @@ class ParticipantAuthTests(APITestCase):
         # Re-using the blacklisted refresh token for another logout should fail.
         second_logout = self.client.post('/api/logout/', {'refresh': refresh}, format='json')
         self.assertEqual(second_logout.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class AdminCreateParticipantTests(APITestCase):
+    def setUp(self):
+        self.admin_email = 'admin@jmc.edu.in'
+        self.admin_password = 'AdminSecure@2027'
+        self.admin_user = User.objects.create_superuser(
+            email=self.admin_email,
+            password=self.admin_password,
+            full_name='Portal Admin',
+        )
+        self.participant_email = 'student@jmc.edu.in'
+        self.participant_password = 'StudentPass@2027'
+        self.participant_user = User.objects.create_user(
+            email=self.participant_email,
+            password=self.participant_password,
+            full_name='Existing Student',
+        )
+
+    def _auth_as(self, email, password):
+        res = self.client.post('/api/login/', {'email': email, 'password': password}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
+
+    def test_unauthenticated_request_rejected(self):
+        res = self.client.post(
+            '/api/admin/users/',
+            {
+                'full_name': 'New User',
+                'email': 'new@jmc.edu.in',
+                'password': 'StrongPassword@2027',
+                'confirm_password': 'StrongPassword@2027',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_non_admin_participant_cannot_create_user(self):
+        self._auth_as(self.participant_email, self.participant_password)
+        res = self.client.post(
+            '/api/admin/users/',
+            {
+                'full_name': 'New User',
+                'email': 'new@jmc.edu.in',
+                'password': 'StrongPassword@2027',
+                'confirm_password': 'StrongPassword@2027',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(User.objects.filter(email='new@jmc.edu.in').exists())
+
+    def test_admin_creates_participant_with_hashed_password(self):
+        self._auth_as(self.admin_email, self.admin_password)
+        raw_pw = 'StrongPassword@2027'
+        res = self.client.post(
+            '/api/admin/users/',
+            {
+                'full_name': '  Ahamed Asfar T.S  ',
+                'email': 'Ahamed@JMC.EDU.IN',
+                'password': raw_pw,
+                'confirm_password': raw_pw,
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data['user']['email'], 'ahamed@jmc.edu.in')
+        self.assertEqual(res.data['user']['full_name'], 'Ahamed Asfar T.S')
+        self.assertNotIn('password', res.data['user'])
+
+        created = User.objects.get(email='ahamed@jmc.edu.in')
+        self.assertFalse(created.is_staff)
+        self.assertNotEqual(created.password, raw_pw)
+        self.assertTrue(created.check_password(raw_pw))
+
+    def test_duplicate_email_rejected(self):
+        self._auth_as(self.admin_email, self.admin_password)
+        res = self.client.post(
+            '/api/admin/users/',
+            {
+                'full_name': 'Duplicate User',
+                'email': self.participant_email,
+                'password': 'StrongPassword@2027',
+                'confirm_password': 'StrongPassword@2027',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_mismatched_passwords_rejected(self):
+        self._auth_as(self.admin_email, self.admin_password)
+        res = self.client.post(
+            '/api/admin/users/',
+            {
+                'full_name': 'Test User',
+                'email': 'mismatch@jmc.edu.in',
+                'password': 'StrongPassword@2027',
+                'confirm_password': 'DifferentPassword@2027',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(User.objects.filter(email='mismatch@jmc.edu.in').exists())

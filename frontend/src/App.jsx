@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import AdminAddUserPage from './pages/AdminAddUserPage';
 import AdminCertificatesPage from './pages/AdminCertificatesPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import AdminLoginPage from './pages/AdminLoginPage';
@@ -9,6 +10,9 @@ import ParticipantHomePage from './pages/ParticipantHomePage';
 function resolveRoute() {
   const path = window.location.pathname.toLowerCase();
   const hash = window.location.hash.toLowerCase();
+  if (path.startsWith('/admin/users/new') || hash.startsWith('#/admin/users/new')) {
+    return 'admin-users-new';
+  }
   if (path.startsWith('/admin/users') || hash.startsWith('#/admin/users')) {
     return 'admin-users';
   }
@@ -39,6 +43,10 @@ export default function App() {
       window.removeEventListener('hashchange', handleRouteChange);
     };
   }, []);
+
+  if (route === 'admin-users-new') {
+    return <AdminAddUserPage />;
+  }
 
   if (route === 'admin-users') {
     return <AdminUsersPage />;

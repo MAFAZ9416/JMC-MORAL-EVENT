@@ -1,0 +1,353 @@
+/* ==========================================================================
+   ADMIN ADD NEW USER PAGE (MOBILE IMAGE 1 + DESKTOP IMAGE 2)
+   ========================================================================== */
+
+.add-user-main {
+  padding-bottom: 20px;
+}
+
+.add-user-content {
+  gap: 14px;
+}
+
+.add-user-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.add-user-back-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.add-user-back-btn__icon {
+  width: 20px;
+  height: 20px;
+}
+
+.add-user-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--gold-400);
+  background: rgba(217, 176, 89, 0.08);
+  color: var(--gold-400);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.add-user-badge__icon {
+  width: 22px;
+  height: 22px;
+}
+
+.add-user-title {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.32rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.18;
+}
+
+.add-user-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.add-user-banner {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.add-user-banner--success {
+  background: rgba(22, 163, 74, 0.18);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  color: #bbf7d0;
+}
+
+.add-user-banner--error {
+  background: rgba(220, 38, 38, 0.18);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  color: #fecaca;
+}
+
+/* Form Container */
+.add-user-card {
+  border-radius: 16px;
+  border: 1px solid rgba(217, 176, 89, 0.78);
+  background: rgba(12, 28, 47, 0.65);
+  padding: 16px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.add-user-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.add-user-section__head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.add-user-section__icon {
+  width: 19px;
+  height: 19px;
+  color: var(--gold-400);
+}
+
+.add-user-section__title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.add-user-section__line {
+  height: 1px;
+  background: linear-gradient(90deg, rgba(217, 176, 89, 0.75), rgba(217, 176, 89, 0.08));
+  margin-top: -6px;
+}
+
+.add-user-divider {
+  display: none;
+}
+
+.add-user-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.add-user-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.add-user-req {
+  color: #ef4444;
+}
+
+.add-user-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.add-user-input-icon {
+  position: absolute;
+  left: 13px;
+  width: 17px;
+  height: 17px;
+  color: rgba(255, 255, 255, 0.65);
+  pointer-events: none;
+}
+
+.add-user-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px 0 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.add-user-input--password {
+  padding-right: 44px;
+}
+
+.add-user-input::placeholder {
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.add-user-input:focus {
+  outline: none;
+  border-color: var(--gold-400);
+  box-shadow: 0 0 0 3px rgba(217, 176, 89, 0.18);
+}
+
+.add-user-eye-btn {
+  position: absolute;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.82);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.add-user-error {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #fca5a5;
+}
+
+/* Actions */
+.add-user-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.add-user-actions--desktop {
+  display: none;
+}
+
+.add-user-submit-btn {
+  width: 100%;
+  height: 46px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f8cc68 0%, #e4ad3b 100%);
+  color: #102338;
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.add-user-submit-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.add-user-cancel-btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.04);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.add-user-btn-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* ==========================================================================
+   DESKTOP (>= 960px — MATCHES IMAGE 2)
+   ========================================================================== */
+
+@media (min-width: 960px) {
+  .add-user-content {
+    padding: 8px 34px 28px;
+    gap: 18px;
+  }
+
+  .add-user-header {
+    gap: 14px;
+  }
+
+  .add-user-back-btn {
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .add-user-badge {
+    width: 50px;
+    height: 50px;
+  }
+
+  .add-user-badge__icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .add-user-title {
+    font-size: 1.6rem;
+  }
+
+  .add-user-subtitle {
+    font-size: 0.84rem;
+  }
+
+  .add-user-card {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    gap: 0 28px;
+    padding: 24px 28px 26px;
+  }
+
+  .add-user-divider {
+    display: block;
+    width: 1px;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.05),
+      rgba(255, 255, 255, 0.22),
+      rgba(255, 255, 255, 0.05)
+    );
+  }
+
+  .add-user-section {
+    gap: 16px;
+  }
+
+  .add-user-actions--mobile {
+    display: none;
+  }
+
+  .add-user-actions--desktop {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 22px;
+  }
+
+  .add-user-actions--desktop .add-user-submit-btn {
+    width: 230px;
+    height: 46px;
+  }
+
+  .add-user-actions--desktop .add-user-cancel-btn {
+    width: 200px;
+    height: 46px;
+  }
+}

@@ -1,15 +1,19 @@
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
-from django.contrib.auth.decorators import login_required
 
 from certificates.models import CertificateRecord
 
-from .serializers import ParticipantLoginSerializer, ParticipantLogoutSerializer
+from .serializers import (
+    AdminCreateParticipantSerializer,
+    ParticipantLoginSerializer,
+    ParticipantLogoutSerializer,
+)
 
 User = get_user_model()
 
@@ -54,7 +58,6 @@ class ParticipantLoginView(APIView):
             status=status.HTTP_200_OK,
         )
 
-@login_required
 class ParticipantHomeView(APIView):
     """
     GET /home/ (and /api/home/)
@@ -112,3 +115,51 @@ class ParticipantLogoutView(APIView):
                 )
 
         return Response({'detail': 'Logged out successfully.'}, status=status.HTTP_200_OK)
+
+
+class AdminCreateParticipantView(APIView):
+    """
+    POST /api/admin/users/
+    Admin-only endpoint to create a new participant account with hashed password.
+    """
+
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def post(self, request):
+        serializer = AdminCreateParticipantSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {
+                    'detail': 'Please correct the highlighted errors.',
+                    'errors': serializer.errors,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        data = serializer.validated_data
+        try:
+            participant = User.objects.create_user(
+                email=data['email'],
+                password=data['password'],
+                full_name=data['full_name'],
+                is_staff=False,
+                is_superuser=False,
+            )
+        except IntegrityError:
+            return Response(
+                {'detail': 'An account with this email address already exists.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {
+                'detail': 'Participant account created successfully.',
+                'user': {
+                    'id': participant.pk,
+                    'full_name': participant.full_name,
+                    'email': participant.email,
+                    'is_active': participant.is_active,
+                },
+            },
+            status=status.HTTP_201_CREATED,
+        )

@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+Disallow: /home
+Disallow: /home/
+Disallow: /admin
+Disallow: /admin/
+
+Sitemap: https://realize-yourself-2027.vercel.app/sitemap.xml

@@ -1,13 +1,15 @@
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, OperationalError, transaction
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from accounts.permissions import IsAdminUser
 
 from .models import CertificateRecord
 from .pdf_generator import build_certificate_pdf
@@ -116,5 +118,32 @@ class CertificateDownloadView(APIView):
 
         file_handle = cert.certificate_file.open('rb')
         response = FileResponse(file_handle, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{download_filename}"'
+        return response
+
+
+class AdminCertificateGenerateView(APIView):
+    """
+    POST /api/admin/certificates/generate/
+    Admin-only endpoint to generate and download a certificate PDF for any participant name.
+    """
+
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def post(self, request):
+        serializer = CertificateGenerateSerializer(data=request.data)
+        if not serializer.is_valid():
+            errors = serializer.errors.get('full_name', ['Invalid full name.'])
+            return Response(
+                {'detail': str(errors[0])},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        confirmed_name = serializer.validated_data['full_name']
+        pdf_bytes = build_certificate_pdf(confirmed_name)
+        safe_slug = slugify(confirmed_name) or 'certificate'
+        download_filename = f'REALIZE-YOURSELF-2027-{safe_slug}.pdf'
+
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{download_filename}"'
         return response

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, GraduationCap, Lock, Mail } from 'lucide-react';
 import { CollegeLineArt } from './CollegeIllustrations';
 import { loginParticipant } from '../services/authService';
 
 export default function LoginCard() {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -14,7 +16,7 @@ export default function LoginCard() {
     const result = await loginParticipant({ email, password });
     if (result.ok) {
       setStatusMessage('');
-      window.location.hash = '#/home';
+      navigate('/home', { replace: true });
       return;
     }
     setStatusMessage(result.message);

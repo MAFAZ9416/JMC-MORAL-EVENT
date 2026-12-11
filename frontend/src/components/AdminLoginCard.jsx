@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { CollegeLineArt } from './CollegeIllustrations';
+import { loginAdmin } from '../services/authService';
 
 function AdminShieldCrownIcon({ className = '' }) {
   return (
@@ -27,18 +29,34 @@ function AdminShieldCrownIcon({ className = '' }) {
 }
 
 export default function AdminLoginCard() {
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSubmitting) return;
+
     if (!email.trim() || !password) {
       setStatusMessage('Please enter both your admin email and password.');
       return;
     }
-    setStatusMessage('Admin login form ready. Backend authentication will be connected via Django REST Framework.');
+
+    setIsSubmitting(true);
+    setStatusMessage('');
+    try {
+      const result = await loginAdmin({ email, password });
+      if (result.ok) {
+        navigate('/admin/dashboard', { replace: true });
+        return;
+      }
+      setStatusMessage(result.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -123,8 +141,8 @@ export default function AdminLoginCard() {
           </p>
         )}
 
-        <button type="submit" className="login-form__submit">
-          <span>Login as Admin</span>
+        <button type="submit" className="login-form__submit" disabled={isSubmitting}>
+          <span>{isSubmitting ? 'Signing in...' : 'Login as Admin'}</span>
           <ArrowRight className="login-form__submit-arrow" strokeWidth={2} aria-hidden="true" />
         </button>
       </form>

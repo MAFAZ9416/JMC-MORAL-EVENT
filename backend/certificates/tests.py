@@ -166,3 +166,43 @@ class ConcurrentGenerationTests(APITransactionTestCase):
         self.assertEqual(CertificateRecord.objects.filter(participant=self.user).count(), 1)
         self.assertIn(status.HTTP_201_CREATED, statuses)
         self.assertTrue(all(code in (status.HTTP_201_CREATED, status.HTTP_409_CONFLICT) for code in statuses))
+
+
+class AdminCertificateGenerationTests(APITestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email='cert-admin@jmc.edu.in',
+            password='AdminPassword@123',
+            full_name='Cert Admin',
+        )
+        self.participant = User.objects.create_user(
+            email='cert-student@jmc.edu.in',
+            password='StudentPassword@123',
+            full_name='Cert Student',
+        )
+
+    def test_admin_certificate_generation_requires_admin_role(self):
+        unauth_res = self.client.post(
+            '/api/admin/certificates/generate/',
+            {'full_name': 'Test Recipient'},
+            format='json',
+        )
+        self.assertEqual(unauth_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.participant)
+        part_res = self.client.post(
+            '/api/admin/certificates/generate/',
+            {'full_name': 'Test Recipient'},
+            format='json',
+        )
+        self.assertEqual(part_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.admin)
+        admin_res = self.client.post(
+            '/api/admin/certificates/generate/',
+            {'full_name': 'Test Recipient'},
+            format='json',
+        )
+        self.assertEqual(admin_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(admin_res['Content-Type'], 'application/pdf')
+        self.assertTrue(admin_res.content.startswith(b'%PDF'))

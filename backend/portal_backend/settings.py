@@ -1,13 +1,12 @@
 import os
 from datetime import timedelta
 from pathlib import Path
-import os
+
 import dj_database_url
 from dotenv import load_dotenv
 
-load_dotenv()
-
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env')
 
 SECRET_KEY = os.environ.get(
     'DJANGO_SECRET_KEY',
@@ -68,11 +67,12 @@ TEMPLATES = [
 WSGI_APPLICATION = 'portal_backend.wsgi.application'
 ASGI_APPLICATION = 'portal_backend.asgi.application'
 
+_database_url = os.getenv('DATABASE_URL', '')
 DATABASES = {
-    "default": dj_database_url.config(
-        default=os.getenv("DATABASE_URL"),
+    'default': dj_database_url.config(
+        default=_database_url,
         conn_max_age=600,
-        ssl_require=True,
+        ssl_require=_database_url.startswith('postgres'),
     )
 }
 

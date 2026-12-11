@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { User } from 'lucide-react';
 import collegeBuildingImg from '../assets/college-building.jpg';
 import CertificateLockedCard from '../components/CertificateLockedCard';
@@ -16,6 +17,7 @@ import {
 } from '../services/authService';
 
 export default function ParticipantHomePage() {
+  const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [validationError, setValidationError] = useState('');
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -94,7 +96,7 @@ export default function ParticipantHomePage() {
 
   const handleLogoutClick = async () => {
     await logoutParticipant();
-    window.location.hash = '#/';
+    navigate('/', { replace: true });
   };
 
   return (

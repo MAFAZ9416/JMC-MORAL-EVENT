@@ -186,3 +186,150 @@ class AdminCreateParticipantTests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(User.objects.filter(email='mismatch@jmc.edu.in').exists())
+
+
+class AdminAuthAndManagementTests(APITestCase):
+    def setUp(self):
+        self.admin_email = 'admin@jmc.edu.in'
+        self.admin_password = 'AdminSecure@2027'
+        self.admin_user = User.objects.create_superuser(
+            email=self.admin_email,
+            password=self.admin_password,
+            full_name='Portal Admin',
+        )
+        self.participant_email = 'student@jmc.edu.in'
+        self.participant_password = 'StudentPass@2027'
+        self.participant_user = User.objects.create_user(
+            email=self.participant_email,
+            password=self.participant_password,
+            full_name='Existing Student',
+        )
+
+    def _login_admin(self):
+        res = self.client.post(
+            '/api/admin/login/',
+            {'email': self.admin_email, 'password': self.admin_password},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
+        return res.data
+
+    def _login_participant(self):
+        res = self.client.post(
+            '/api/login/',
+            {'email': self.participant_email, 'password': self.participant_password},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
+        return res.data
+
+    def test_admin_login_succeeds_and_participant_login_to_admin_rejected(self):
+        admin_res = self.client.post(
+            '/api/admin/login/',
+            {'email': self.admin_email, 'password': self.admin_password},
+            format='json',
+        )
+        self.assertEqual(admin_res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', admin_res.data)
+        self.assertEqual(admin_res.data['admin']['role'], 'Admin')
+
+        participant_res = self.client.post(
+            '/api/admin/login/',
+            {'email': self.participant_email, 'password': self.participant_password},
+            format='json',
+        )
+        self.assertEqual(participant_res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertNotIn('access', participant_res.data)
+
+    def test_unauthenticated_requests_to_admin_endpoints_return_401(self):
+        endpoints = [
+            ('get', '/api/admin/me/'),
+            ('get', '/api/admin/dashboard/'),
+            ('get', '/api/admin/users/'),
+            ('get', f'/api/admin/users/{self.participant_user.pk}/'),
+            ('patch', f'/api/admin/users/{self.participant_user.pk}/'),
+            ('delete', f'/api/admin/users/{self.participant_user.pk}/'),
+            ('get', '/api/admin/settings/'),
+            ('patch', '/api/admin/settings/'),
+            ('post', '/api/admin/logout/'),
+        ]
+        for method, url in endpoints:
+            res = getattr(self.client, method)(url, format='json')
+            self.assertEqual(res.status_code, status.HTTP_401_UNAUTHORIZED, f'{method.upper()} {url}')
+
+    def test_participant_requests_to_admin_endpoints_return_403(self):
+        self._login_participant()
+        endpoints = [
+            ('get', '/api/admin/me/'),
+            ('get', '/api/admin/dashboard/'),
+            ('get', '/api/admin/users/'),
+            ('get', f'/api/admin/users/{self.participant_user.pk}/'),
+            ('patch', f'/api/admin/users/{self.participant_user.pk}/'),
+            ('delete', f'/api/admin/users/{self.participant_user.pk}/'),
+            ('get', '/api/admin/settings/'),
+            ('patch', '/api/admin/settings/'),
+            ('post', '/api/admin/logout/'),
+        ]
+        for method, url in endpoints:
+            res = getattr(self.client, method)(url, format='json')
+            self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN, f'{method.upper()} {url}')
+
+    def test_admin_dashboard_and_user_crud(self):
+        self._login_admin()
+
+        me_res = self.client.get('/api/admin/me/')
+        self.assertEqual(me_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(me_res.data['email'], self.admin_email)
+
+        dash_res = self.client.get('/api/admin/dashboard/')
+        self.assertEqual(dash_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(dash_res.data['stats']['total_participants'], 1)
+
+        list_res = self.client.get('/api/admin/users/')
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_res.data['users']), 2)
+
+        patch_res = self.client.patch(
+            f'/api/admin/users/{self.participant_user.pk}/',
+            {'full_name': 'Updated Student', 'is_active': False},
+            format='json',
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(patch_res.data['user']['full_name'], 'Updated Student')
+        self.assertFalse(patch_res.data['user']['is_active'])
+
+        del_res = self.client.delete(f'/api/admin/users/{self.participant_user.pk}/')
+        self.assertEqual(del_res.status_code, status.HTTP_200_OK)
+        self.assertFalse(User.objects.filter(pk=self.participant_user.pk).exists())
+
+    def test_admin_settings_and_logout_invalidate_refresh(self):
+        tokens = self._login_admin()
+
+        settings_res = self.client.get('/api/admin/settings/')
+        self.assertEqual(settings_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(settings_res.data['admin']['email'], self.admin_email)
+
+        update_res = self.client.patch(
+            '/api/admin/settings/',
+            {'full_name': 'Chief Admin'},
+            format='json',
+        )
+        self.assertEqual(update_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(update_res.data['admin']['full_name'], 'Chief Admin')
+
+        logout_res = self.client.post(
+            '/api/admin/logout/',
+            {'refresh': tokens['refresh']},
+            format='json',
+        )
+        self.assertEqual(logout_res.status_code, status.HTTP_200_OK)
+
+        # Reusing blacklisted refresh token must fail
+        reuse_res = self.client.post(
+            '/api/admin/logout/',
+            {'refresh': tokens['refresh']},
+            format='json',
+        )
+        self.assertEqual(reuse_res.status_code, status.HTTP_400_BAD_REQUEST)

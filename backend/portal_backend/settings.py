@@ -3,6 +3,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import dj_database_url
+from botocore.config import Config
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -22,8 +23,19 @@ def _env_list(name, default=''):
     return [item.strip() for item in raw.split(',') if item.strip()]
 
 
-# Support both standard (DEBUG/SECRET_KEY/ALLOWED_HOSTS) and DJANGO_* names.
-DEBUG = _env_bool('DEBUG', _env_bool('DJANGO_DEBUG', False))
+# Support both standard (ENVIRONMENT/DEBUG/SECRET_KEY/ALLOWED_HOSTS) and DJANGO_* names.
+ENVIRONMENT = (os.environ.get('ENVIRONMENT') or '').strip().lower()
+_raw_debug = os.environ.get('DEBUG') or os.environ.get('DJANGO_DEBUG')
+if _raw_debug is not None:
+    DEBUG = _raw_debug.strip().lower() in ('1', 'true', 'yes', 'on')
+else:
+    DEBUG = ENVIRONMENT == 'development'
+
+if not ENVIRONMENT:
+    ENVIRONMENT = 'development' if DEBUG else 'production'
+
+if ENVIRONMENT == 'production' and DEBUG:
+    raise ImproperlyConfigured('DEBUG must be False when ENVIRONMENT=production.')
 
 SECRET_KEY = (
     os.environ.get('SECRET_KEY')
@@ -45,8 +57,11 @@ ALLOWED_HOSTS = (
     or (['localhost', '127.0.0.1'] if DEBUG else [])
 )
 
-if not DEBUG and not ALLOWED_HOSTS:
-    raise ImproperlyConfigured('ALLOWED_HOSTS must be configured when DEBUG=False.')
+if not DEBUG:
+    if not ALLOWED_HOSTS:
+        raise ImproperlyConfigured('ALLOWED_HOSTS must be configured when DEBUG=False.')
+    if '*' in ALLOWED_HOSTS:
+        raise ImproperlyConfigured('Wildcard "*" is not allowed in ALLOWED_HOSTS when DEBUG=False.')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -127,20 +142,41 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = os.environ.get('MEDIA_URL', '/media/')
-MEDIA_ROOT = Path(os.environ.get('MEDIA_ROOT', str(BASE_DIR / 'media')))
+_media_root_env = (os.environ.get('MEDIA_ROOT') or '').strip()
+MEDIA_ROOT = Path(_media_root_env) if _media_root_env else (BASE_DIR / 'media')
 
 USE_S3_MEDIA = _env_bool('USE_S3_MEDIA', False)
 if USE_S3_MEDIA:
     AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID', '').strip()
     AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY', '').strip()
     AWS_STORAGE_BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME', '').strip()
-    AWS_S3_ENDPOINT_URL = os.environ.get('AWS_S3_ENDPOINT_URL', '').strip() or None
-    AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', '').strip() or None
+    AWS_S3_ENDPOINT_URL = os.environ.get('AWS_S3_ENDPOINT_URL', '').strip()
+    AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', '').strip()
+    AWS_S3_SIGNATURE_VERSION = 's3v4'
+    AWS_S3_ADDRESSING_STYLE = 'path'
+    AWS_S3_CLIENT_CONFIG = Config(
+        signature_version='s3v4',
+        s3={'addressing_style': 'path'},
+        request_checksum_calculation='when_required',
+        response_checksum_validation='when_required',
+    )
     AWS_DEFAULT_ACL = None
     AWS_QUERYSTRING_AUTH = True
-    if not (AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY and AWS_STORAGE_BUCKET_NAME):
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_S3_OBJECT_PARAMETERS = {
+        'ContentType': 'application/pdf',
+        'CacheControl': 'private, max-age=0, no-store',
+    }
+    if not (
+        AWS_ACCESS_KEY_ID
+        and AWS_SECRET_ACCESS_KEY
+        and AWS_STORAGE_BUCKET_NAME
+        and AWS_S3_ENDPOINT_URL
+        and AWS_S3_REGION_NAME
+    ):
         raise ImproperlyConfigured(
-            'USE_S3_MEDIA=True requires AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_STORAGE_BUCKET_NAME.'
+            'USE_S3_MEDIA=True requires AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, '
+            'AWS_STORAGE_BUCKET_NAME, AWS_S3_ENDPOINT_URL, and AWS_S3_REGION_NAME.'
         )
     STORAGES = {
         'default': {'BACKEND': 'storages.backends.s3.S3Storage'},
@@ -182,8 +218,12 @@ _default_dev_origins = (
     else ''
 )
 
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = _env_list('CORS_ALLOWED_ORIGINS', _default_dev_origins)
 CSRF_TRUSTED_ORIGINS = _env_list('CSRF_TRUSTED_ORIGINS', _default_dev_origins)
+
+if not DEBUG and '*' in CORS_ALLOWED_ORIGINS:
+    raise ImproperlyConfigured('Wildcard "*" is not allowed in CORS_ALLOWED_ORIGINS when DEBUG=False.')
 
 # Security & HTTPS settings (enabled by default when DEBUG=False)
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

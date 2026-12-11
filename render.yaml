@@ -9,6 +9,8 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
       - key: DEBUG
         value: "False"
       - key: SECRET_KEY
@@ -27,3 +29,15 @@ services:
         value: "True"
       - key: CSRF_COOKIE_SECURE
         value: "True"
+      - key: USE_S3_MEDIA
+        value: "True"
+      - key: AWS_STORAGE_BUCKET_NAME
+        value: certificates
+      - key: AWS_S3_ENDPOINT_URL
+        value: https://hnwpqigoerfitggehzcs.storage.supabase.co/storage/v1/s3
+      - key: AWS_S3_REGION_NAME
+        value: ap-southeast-1
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false

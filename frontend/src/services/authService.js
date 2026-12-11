@@ -1,8 +1,13 @@
 /**
  * API service connecting the React frontend to the Django REST Framework backend.
  */
+import axios from 'axios';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+
+const participantApi = axios.create({
+  baseURL: API_BASE_URL,
+});
 
 const ACCESS_TOKEN_KEY = 'ry2027_access_token';
 const REFRESH_TOKEN_KEY = 'ry2027_refresh_token';
@@ -16,6 +21,7 @@ export function getAccessToken() {
 export function clearAuthTokens() {
   window.localStorage.removeItem(ACCESS_TOKEN_KEY);
   window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  window.sessionStorage.removeItem('ry2027_participant_cache');
 }
 
 export function getAdminAccessToken() {
@@ -76,23 +82,13 @@ export async function loginParticipant(credentials) {
   }
 
   try {
-    const response = await fetch(`${API_BASE_URL}/api/login/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: credentials.email.trim(),
-        password: credentials.password,
-      }),
+    const response = await participantApi.post('/api/login/', {
+      email: credentials.email.trim(),
+      password: credentials.password,
     });
+    const data = response.data;
 
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      return {
-        ok: false,
-        message: data.detail || 'Invalid email or password.',
-      };
-    }
-
+    clearAdminAuth();
     window.localStorage.setItem(ACCESS_TOKEN_KEY, data.access);
     window.localStorage.setItem(REFRESH_TOKEN_KEY, data.refresh);
 
@@ -101,7 +97,14 @@ export async function loginParticipant(credentials) {
       data,
       message: 'Login successful.',
     };
-  } catch {
+  } catch (err) {
+    if (err.response) {
+      return {
+        ok: false,
+        status: err.response.status,
+        message: err.response.data?.detail || 'Invalid email or password.',
+      };
+    }
     return {
       ok: false,
       message: 'Unable to reach the server. Please ensure the backend is running.',
@@ -109,78 +112,128 @@ export async function loginParticipant(credentials) {
   }
 }
 
-export async function fetchParticipantHome() {
-  const response = await fetch(`${API_BASE_URL}/api/home/`, {
-    method: 'GET',
-    headers: {
-      ...authHeaders(),
-    },
-  });
+export async function verifyParticipantSession() {
+  const token = getAccessToken();
+  if (!token) {
+    return { authenticated: false, homeData: null };
+  }
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    if (response.status === 401) {
+  try {
+    const response = await participantApi.get('/api/home/', {
+      headers: {
+        ...authHeaders(),
+      },
+    });
+    return { authenticated: true, homeData: response.data };
+  } catch {
+    clearAuthTokens();
+    return { authenticated: false, homeData: null };
+  }
+}
+
+export async function fetchParticipantHome() {
+  try {
+    const response = await participantApi.get('/api/home/', {
+      headers: {
+        ...authHeaders(),
+      },
+    });
+    return response.data;
+  } catch (err) {
+    const status = err.response?.status;
+    if (status === 401 || status === 403) {
       clearAuthTokens();
     }
-    throw new Error(data.detail || 'Authentication required.');
+    const error = new Error(err.response?.data?.detail || 'Authentication required.');
+    error.status = status;
+    error.isAuthError = status === 401 || status === 403;
+    throw error;
   }
-  return data;
 }
 
 export async function generateParticipantCertificate(fullName) {
-  const response = await fetch(`${API_BASE_URL}/api/certificate/generate/`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...authHeaders(),
-    },
-    body: JSON.stringify({ full_name: fullName }),
-  });
-
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data.detail || 'Unable to generate certificate.');
+  try {
+    const response = await participantApi.post(
+      '/api/certificate/generate/',
+      { full_name: fullName },
+      {
+        headers: {
+          ...authHeaders(),
+        },
+      }
+    );
+    return response.data;
+  } catch (err) {
+    const status = err.response?.status;
+    if (status === 401 || status === 403) {
+      clearAuthTokens();
+    }
+    const error = new Error(err.response?.data?.detail || 'Unable to generate certificate.');
+    error.status = status;
+    error.isAuthError = status === 401 || status === 403;
+    error.data = err.response?.data;
+    throw error;
   }
-  return data;
 }
 
 export async function downloadParticipantCertificate() {
-  const response = await fetch(`${API_BASE_URL}/api/certificate/download/`, {
-    method: 'GET',
-    headers: {
-      ...authHeaders(),
-    },
-  });
+  try {
+    const response = await participantApi.get('/api/certificate/download/', {
+      headers: {
+        ...authHeaders(),
+      },
+      responseType: 'blob',
+    });
 
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new Error(data.detail || 'Unable to download certificate.');
+    const blob = new Blob([response.data], { type: 'application/pdf' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'REALIZE-YOURSELF-2027-Certificate.pdf';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  } catch (err) {
+    const status = err.response?.status;
+    if (status === 401 || status === 403) {
+      clearAuthTokens();
+    }
+    let detail = 'Unable to download certificate.';
+    if (err.response?.data instanceof Blob) {
+      try {
+        const text = await err.response.data.text();
+        const parsed = JSON.parse(text);
+        if (parsed.detail) detail = parsed.detail;
+      } catch {
+        // Fallback to default message
+      }
+    } else if (err.response?.data?.detail) {
+      detail = err.response.data.detail;
+    }
+    const error = new Error(detail);
+    error.status = status;
+    error.isAuthError = status === 401 || status === 403;
+    throw error;
   }
-
-  const blob = await response.blob();
-  const url = window.URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'REALIZE-YOURSELF-2027-Certificate.pdf';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.URL.revokeObjectURL(url);
 }
 
 export async function logoutParticipant() {
   const refresh = window.localStorage.getItem(REFRESH_TOKEN_KEY);
   try {
     if (getAccessToken()) {
-      await fetch(`${API_BASE_URL}/api/logout/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...authHeaders(),
-        },
-        body: JSON.stringify(refresh ? { refresh } : {}),
-      });
+      await participantApi.post(
+        '/api/logout/',
+        refresh ? { refresh } : {},
+        {
+          headers: {
+            ...authHeaders(),
+          },
+        }
+      );
     }
+  } catch {
+    // Always clear local credentials even if network call fails.
   } finally {
     clearAuthTokens();
   }

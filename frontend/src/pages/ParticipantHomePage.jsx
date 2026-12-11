@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { User } from 'lucide-react';
 import collegeBuildingImg from '../assets/college-building.jpg';
 import CertificateLockedCard from '../components/CertificateLockedCard';
@@ -18,29 +18,41 @@ import {
 
 export default function ParticipantHomePage() {
   const navigate = useNavigate();
+  const { initialHomeData } = useOutletContext() || {};
   const [fullName, setFullName] = useState('');
   const [validationError, setValidationError] = useState('');
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const [isGenerated, setIsGenerated] = useState(false);
-  const [confirmedName, setConfirmedName] = useState('');
+  const [isGenerated, setIsGenerated] = useState(Boolean(initialHomeData?.certificate_generated));
+  const [isDownloaded, setIsDownloaded] = useState(Boolean(initialHomeData?.is_downloaded));
+  const [confirmedName, setConfirmedName] = useState(initialHomeData?.confirmed_name || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
+    if (initialHomeData) {
+      setIsGenerated(Boolean(initialHomeData.certificate_generated));
+      setIsDownloaded(Boolean(initialHomeData.is_downloaded));
+      setConfirmedName(initialHomeData.confirmed_name || '');
+      return;
+    }
     if (!getAccessToken()) return;
     let active = true;
     fetchParticipantHome()
       .then((data) => {
         if (!active) return;
         setIsGenerated(Boolean(data.certificate_generated));
+        setIsDownloaded(Boolean(data.is_downloaded));
         setConfirmedName(data.confirmed_name || '');
       })
-      .catch(() => {
-        // Leave default locked UI if session is absent or expired.
+      .catch((err) => {
+        if (err.isAuthError) {
+          navigate('/', { replace: true });
+        }
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialHomeData, navigate]);
 
   const handleFullNameChange = (value) => {
     setFullName(value);
@@ -61,6 +73,7 @@ export default function ParticipantHomePage() {
   };
 
   const handleConfirmModal = async () => {
+    if (isSubmitting) return;
     const trimmed = fullName.trim();
     if (!trimmed) {
       setIsConfirmOpen(false);
@@ -68,7 +81,7 @@ export default function ParticipantHomePage() {
     }
     if (!getAccessToken()) {
       setIsConfirmOpen(false);
-      setValidationError('Please log in first to generate your certificate.');
+      navigate('/', { replace: true });
       return;
     }
 
@@ -76,9 +89,18 @@ export default function ParticipantHomePage() {
     try {
       const data = await generateParticipantCertificate(trimmed);
       setIsGenerated(Boolean(data.certificate_generated));
+      setIsDownloaded(Boolean(data.is_downloaded));
       setConfirmedName(data.confirmed_name || trimmed);
       setValidationError('');
     } catch (err) {
+      if (err.isAuthError) {
+        navigate('/', { replace: true });
+        return;
+      }
+      if (err.status === 409 && err.data?.confirmed_name) {
+        setIsGenerated(true);
+        setConfirmedName(err.data.confirmed_name);
+      }
       setValidationError(err.message || 'Unable to generate certificate.');
     } finally {
       setIsSubmitting(false);
@@ -87,10 +109,29 @@ export default function ParticipantHomePage() {
   };
 
   const handleDownloadClick = async () => {
+    if (isDownloading || isDownloaded) return;
+    setIsDownloading(true);
+    setValidationError('');
     try {
       await downloadParticipantCertificate();
+      setIsDownloaded(true);
+      try {
+        const refreshed = await fetchParticipantHome();
+        setIsDownloaded(Boolean(refreshed.is_downloaded));
+      } catch {
+        // Keep optimistic downloaded state if refresh fails
+      }
     } catch (err) {
+      if (err.isAuthError) {
+        navigate('/', { replace: true });
+        return;
+      }
+      if (err.status === 409) {
+        setIsDownloaded(true);
+      }
       setValidationError(err.message || 'Unable to download certificate.');
+    } finally {
+      setIsDownloading(false);
     }
   };
 
@@ -222,8 +263,10 @@ export default function ParticipantHomePage() {
             onDownloadClick={handleDownloadClick}
             validationError={validationError}
             isGenerated={isGenerated}
+            isDownloaded={isDownloaded}
             confirmedName={confirmedName}
             isSubmitting={isSubmitting}
+            isDownloading={isDownloading}
           />
         </section>
       </div>

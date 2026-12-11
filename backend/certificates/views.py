@@ -9,7 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsAdminUser
+from accounts.permissions import IsAdminUser, IsParticipantUser
 
 from .models import CertificateRecord
 from .pdf_generator import build_certificate_pdf
@@ -24,7 +24,7 @@ class CertificateGenerateView(APIView):
     Confirms the participant's full name and generates their certificate once.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsParticipantUser]
 
     def post(self, request):
         serializer = CertificateGenerateSerializer(data=request.data)
@@ -73,6 +73,7 @@ class CertificateGenerateView(APIView):
             {
                 'detail': 'Certificate generated successfully.',
                 'certificate_generated': True,
+                'is_downloaded': False,
                 'confirmed_name': cert.confirmed_name,
                 'generated_at': cert.generated_at.isoformat(),
                 'show_name_input': False,
@@ -86,10 +87,13 @@ class CertificateGenerateView(APIView):
 class CertificateDownloadView(APIView):
     """
     GET /certificate/download/ (and /api/certificate/download/)
-    Streams the previously generated certificate PDF without regenerating it.
+    Streams the previously generated certificate PDF once per participant.
+    Uses an atomic row lock so simultaneous requests cannot bypass the one-time download limit.
+    Note: The server marks the download as consumed once the PDF response is prepared,
+    since HTTP cannot guarantee the client saved or opened the downloaded file.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsParticipantUser]
 
     def get(self, request):
         cert = CertificateRecord.objects.filter(
@@ -103,22 +107,51 @@ class CertificateDownloadView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        if cert.download_count >= 1:
+            return Response(
+                {
+                    'detail': 'Your certificate has already been downloaded successfully.',
+                    'is_downloaded': True,
+                    'downloaded_at': (
+                        cert.last_downloaded_at.isoformat() if cert.last_downloaded_at else None
+                    ),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
         if not cert.certificate_file or not cert.certificate_file.storage.exists(cert.certificate_file.name):
             return Response(
                 {'detail': 'Certificate file is currently unavailable.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        cert.download_count += 1
-        cert.last_downloaded_at = timezone.now()
-        cert.save(update_fields=['download_count', 'last_downloaded_at'])
+        with cert.certificate_file.open('rb') as file_handle:
+            pdf_bytes = file_handle.read()
 
         safe_slug = slugify(cert.confirmed_name) or 'certificate'
         download_filename = f'REALIZE-YOURSELF-2027-{safe_slug}.pdf'
-
-        file_handle = cert.certificate_file.open('rb')
-        response = FileResponse(file_handle, content_type='application/pdf')
+        response = HttpResponse(pdf_bytes, content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{download_filename}"'
+
+        try:
+            updated = CertificateRecord.objects.filter(
+                pk=cert.pk,
+                download_count=0,
+            ).update(
+                download_count=1,
+                last_downloaded_at=timezone.now(),
+            )
+        except OperationalError:
+            updated = 0
+
+        if updated == 0:
+            return Response(
+                {
+                    'detail': 'Your certificate has already been downloaded successfully.',
+                    'is_downloaded': True,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         return response
 
 

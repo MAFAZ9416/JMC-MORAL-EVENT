@@ -11,7 +11,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from certificates.models import CertificateRecord
 
-from .permissions import IsAdminUser
+from .permissions import IsAdminUser, IsParticipantUser
 from .serializers import (
     AdminCreateParticipantSerializer,
     AdminLoginSerializer,
@@ -64,6 +64,12 @@ class ParticipantLoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
+        if user.is_staff or user.is_superuser:
+            return Response(
+                {'detail': 'Administrator accounts must sign in through the Admin Portal.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         refresh = RefreshToken.for_user(user)
         return Response(
             {
@@ -84,24 +90,27 @@ class ParticipantHomeView(APIView):
     Returns authenticated participant details and authoritative certificate status.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsParticipantUser]
 
     def get(self, request):
         user = request.user
         cert = CertificateRecord.objects.filter(participant=user, is_generated=True).first()
         is_generated = cert is not None
+        is_downloaded = bool(is_generated and cert.download_count > 0)
 
         return Response(
             {
                 'email': user.email,
                 'name': user.full_name,
                 'certificate_generated': is_generated,
+                'is_downloaded': is_downloaded,
                 'confirmed_name': cert.confirmed_name if is_generated else None,
                 'generated_at': cert.generated_at.isoformat() if is_generated else None,
+                'downloaded_at': cert.last_downloaded_at.isoformat() if (is_generated and cert.last_downloaded_at) else None,
                 'download_count': cert.download_count if is_generated else 0,
                 'show_name_input': not is_generated,
                 'show_generate_action': not is_generated,
-                'show_download_action': is_generated,
+                'show_download_action': is_generated and not is_downloaded,
             },
             status=status.HTTP_200_OK,
         )
@@ -113,7 +122,7 @@ class ParticipantLogoutView(APIView):
     Logs out the authenticated participant and blacklists the refresh token if supplied.
     """
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsParticipantUser]
 
     def post(self, request):
         serializer = ParticipantLogoutSerializer(data=request.data)

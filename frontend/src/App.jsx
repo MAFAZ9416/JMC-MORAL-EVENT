@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AdminProtectedRoute from './components/AdminProtectedRoute';
+import ParticipantProtectedRoute from './components/ParticipantProtectedRoute';
 import AdminAddUserPage from './pages/AdminAddUserPage';
 import AdminCertificatesPage from './pages/AdminCertificatesPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
@@ -17,7 +18,9 @@ export default function App() {
         {/* Participant Routes */}
         <Route path="/" element={<LoginPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/home" element={<ParticipantHomePage />} />
+        <Route element={<ParticipantProtectedRoute />}>
+          <Route path="/home" element={<ParticipantHomePage />} />
+        </Route>
 
         {/* Admin Login */}
         <Route path="/admin" element={<Navigate to="/admin/login" replace />} />

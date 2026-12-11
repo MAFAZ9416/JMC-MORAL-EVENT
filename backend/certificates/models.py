@@ -24,5 +24,9 @@ class CertificateRecord(models.Model):
         verbose_name = 'Certificate Record'
         verbose_name_plural = 'Certificate Records'
 
+    @property
+    def is_downloaded(self):
+        return self.download_count > 0
+
     def __str__(self):
         return f'{self.confirmed_name} ({self.participant.email})'

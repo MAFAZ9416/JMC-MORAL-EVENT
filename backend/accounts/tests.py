@@ -84,6 +84,23 @@ class ParticipantAuthTests(APITestCase):
         second_logout = self.client.post('/api/logout/', {'refresh': refresh}, format='json')
         self.assertEqual(second_logout.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_admin_cannot_login_or_use_participant_endpoints(self):
+        admin_user = User.objects.create_superuser(
+            email='admin-only@jmc.edu.in',
+            password='AdminPassword@2027',
+            full_name='Admin Only',
+        )
+        login_res = self.client.post(
+            '/api/login/',
+            {'email': 'admin-only@jmc.edu.in', 'password': 'AdminPassword@2027'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=admin_user)
+        self.assertEqual(self.client.get('/api/home/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.post('/api/logout/', {}, format='json').status_code, status.HTTP_403_FORBIDDEN)
+
 
 class AdminCreateParticipantTests(APITestCase):
     def setUp(self):
@@ -103,7 +120,8 @@ class AdminCreateParticipantTests(APITestCase):
         )
 
     def _auth_as(self, email, password):
-        res = self.client.post('/api/login/', {'email': email, 'password': password}, format='json')
+        endpoint = '/api/admin/login/' if email == self.admin_email else '/api/login/'
+        res = self.client.post(endpoint, {'email': email, 'password': password}, format='json')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {res.data['access']}")
 

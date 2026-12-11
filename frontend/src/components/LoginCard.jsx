@@ -4,22 +4,42 @@ import { ArrowRight, Eye, EyeOff, GraduationCap, Lock, Mail } from 'lucide-react
 import { CollegeLineArt } from './CollegeIllustrations';
 import { loginParticipant } from '../services/authService';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function LoginCard() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    const result = await loginParticipant({ email, password });
-    if (result.ok) {
-      setStatusMessage('');
-      navigate('/home', { replace: true });
+    if (isSubmitting) return;
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setStatusMessage('Please enter both your registered email and password.');
       return;
     }
-    setStatusMessage(result.message);
+    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+      setStatusMessage('Please enter a valid email address.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setStatusMessage('');
+    try {
+      const result = await loginParticipant({ email: trimmedEmail, password });
+      if (result.ok) {
+        navigate('/home', { replace: true });
+        return;
+      }
+      setStatusMessage(result.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -105,8 +125,8 @@ export default function LoginCard() {
           </p>
         )}
 
-        <button type="submit" className="login-form__submit">
-          <span>Login</span>
+        <button type="submit" className="login-form__submit" disabled={isSubmitting}>
+          <span>{isSubmitting ? 'Signing in...' : 'Login'}</span>
           <ArrowRight className="login-form__submit-arrow" strokeWidth={2} aria-hidden="true" />
         </button>
       </form>

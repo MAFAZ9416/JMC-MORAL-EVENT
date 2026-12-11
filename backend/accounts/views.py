@@ -96,21 +96,23 @@ class ParticipantHomeView(APIView):
         user = request.user
         cert = CertificateRecord.objects.filter(participant=user, is_generated=True).first()
         is_generated = cert is not None
-        is_downloaded = bool(is_generated and cert.download_count > 0)
+        confirmed_name = cert.confirmed_name if is_generated else None
 
         return Response(
             {
                 'email': user.email,
                 'name': user.full_name,
+                'full_name': confirmed_name,
                 'certificate_generated': is_generated,
-                'is_downloaded': is_downloaded,
-                'confirmed_name': cert.confirmed_name if is_generated else None,
+                'confirmed_name': confirmed_name,
                 'generated_at': cert.generated_at.isoformat() if is_generated else None,
                 'downloaded_at': cert.last_downloaded_at.isoformat() if (is_generated and cert.last_downloaded_at) else None,
                 'download_count': cert.download_count if is_generated else 0,
+                'can_generate': not is_generated,
+                'can_download': is_generated,
                 'show_name_input': not is_generated,
                 'show_generate_action': not is_generated,
-                'show_download_action': is_generated and not is_downloaded,
+                'show_download_action': is_generated,
             },
             status=status.HTTP_200_OK,
         )

@@ -23,16 +23,16 @@ export default function ParticipantHomePage() {
   const [validationError, setValidationError] = useState('');
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isGenerated, setIsGenerated] = useState(Boolean(initialHomeData?.certificate_generated));
-  const [isDownloaded, setIsDownloaded] = useState(Boolean(initialHomeData?.is_downloaded));
-  const [confirmedName, setConfirmedName] = useState(initialHomeData?.confirmed_name || '');
+  const [confirmedName, setConfirmedName] = useState(
+    initialHomeData?.confirmed_name || initialHomeData?.full_name || ''
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
 
   useEffect(() => {
     if (initialHomeData) {
       setIsGenerated(Boolean(initialHomeData.certificate_generated));
-      setIsDownloaded(Boolean(initialHomeData.is_downloaded));
-      setConfirmedName(initialHomeData.confirmed_name || '');
+      setConfirmedName(initialHomeData.confirmed_name || initialHomeData.full_name || '');
       return;
     }
     if (!getAccessToken()) return;
@@ -41,8 +41,7 @@ export default function ParticipantHomePage() {
       .then((data) => {
         if (!active) return;
         setIsGenerated(Boolean(data.certificate_generated));
-        setIsDownloaded(Boolean(data.is_downloaded));
-        setConfirmedName(data.confirmed_name || '');
+        setConfirmedName(data.confirmed_name || data.full_name || '');
       })
       .catch((err) => {
         if (err.isAuthError) {
@@ -89,7 +88,6 @@ export default function ParticipantHomePage() {
     try {
       const data = await generateParticipantCertificate(trimmed);
       setIsGenerated(Boolean(data.certificate_generated));
-      setIsDownloaded(Boolean(data.is_downloaded));
       setConfirmedName(data.confirmed_name || trimmed);
       setValidationError('');
     } catch (err) {
@@ -109,25 +107,15 @@ export default function ParticipantHomePage() {
   };
 
   const handleDownloadClick = async () => {
-    if (isDownloading || isDownloaded) return;
+    if (isDownloading) return;
     setIsDownloading(true);
     setValidationError('');
     try {
       await downloadParticipantCertificate();
-      setIsDownloaded(true);
-      try {
-        const refreshed = await fetchParticipantHome();
-        setIsDownloaded(Boolean(refreshed.is_downloaded));
-      } catch {
-        // Keep optimistic downloaded state if refresh fails
-      }
     } catch (err) {
       if (err.isAuthError) {
         navigate('/', { replace: true });
         return;
-      }
-      if (err.status === 409) {
-        setIsDownloaded(true);
       }
       setValidationError(err.message || 'Unable to download certificate.');
     } finally {
@@ -263,7 +251,6 @@ export default function ParticipantHomePage() {
             onDownloadClick={handleDownloadClick}
             validationError={validationError}
             isGenerated={isGenerated}
-            isDownloaded={isDownloaded}
             confirmedName={confirmedName}
             isSubmitting={isSubmitting}
             isDownloading={isDownloading}

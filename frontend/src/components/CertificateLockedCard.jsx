@@ -9,7 +9,6 @@ export default function CertificateLockedCard({
   onDownloadClick,
   validationError,
   isGenerated = false,
-  isDownloaded = false,
   confirmedName = '',
   isSubmitting = false,
   isDownloading = false,
@@ -64,11 +63,9 @@ export default function CertificateLockedCard({
         <div className="locked-box__info-pill">
           <Info className="locked-box__info-icon" strokeWidth={2} aria-hidden="true" />
           <p className="locked-box__info-text">
-            {isDownloaded
-              ? 'Your certificate has already been downloaded successfully.'
-              : isGenerated
-                ? 'Confirmed name is permanently locked. You may download your certificate once.'
-                : 'Enter your full name below to generate and download your certificate.'}
+            {isGenerated
+              ? 'Confirmed name is permanently locked. You can download your certificate anytime.'
+              : 'Enter your full name below to generate and download your certificate.'}
           </p>
         </div>
       </div>
@@ -120,11 +117,11 @@ export default function CertificateLockedCard({
         <button
           type="button"
           className="home-form__download-btn"
-          disabled={!isGenerated || isDownloaded || isDownloading}
-          aria-disabled={!isGenerated || isDownloaded || isDownloading}
+          disabled={!isGenerated || isDownloading}
+          aria-disabled={!isGenerated || isDownloading}
           onClick={onDownloadClick}
           style={
-            isGenerated && !isDownloaded
+            isGenerated
               ? {
                   backgroundColor: '#102338',
                   borderColor: '#102338',
@@ -135,13 +132,7 @@ export default function CertificateLockedCard({
           }
         >
           <Download className="home-form__download-icon" strokeWidth={1.9} aria-hidden="true" />
-          <span>
-            {isDownloaded
-              ? 'Certificate Downloaded'
-              : isDownloading
-                ? 'Downloading...'
-                : 'Download Certificate'}
-          </span>
+          <span>{isDownloading ? 'Downloading...' : 'Download Certificate'}</span>
         </button>
       </form>
     </div>

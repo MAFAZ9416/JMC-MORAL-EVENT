@@ -96,26 +96,33 @@ class CertificateFlowTests(APITestCase):
         self.assertFalse(home_res.data['show_name_input'])
         self.assertTrue(home_res.data['show_download_action'])
 
-        # First download streams PDF bytes and marks one-time download consumed.
+        # Repeat downloads all succeed, stream identical PDF bytes, and keep download available.
         dl1 = relogin_client.get('/api/certificate/download/')
         self.assertEqual(dl1.status_code, status.HTTP_200_OK)
         self.assertEqual(dl1['Content-Type'], 'application/pdf')
         bytes1 = dl1.content
         self.assertTrue(bytes1.startswith(b'%PDF'))
 
-        # Second download attempt must be permanently rejected.
         dl2 = relogin_client.get('/api/certificate/download/')
-        self.assertEqual(dl2.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(dl2.status_code, status.HTTP_200_OK)
+        bytes2 = dl2.content
+        self.assertEqual(bytes1, bytes2)
 
-        # /home/ reflects is_downloaded=True and show_download_action=False.
+        dl3 = relogin_client.get('/api/certificate/download/')
+        self.assertEqual(dl3.status_code, status.HTTP_200_OK)
+        bytes3 = dl3.content
+        self.assertEqual(bytes1, bytes3)
+
+        # /home/ preserves confirmed name and keeps download enabled.
         after_dl_home = relogin_client.get('/api/home/')
         self.assertEqual(after_dl_home.status_code, status.HTTP_200_OK)
-        self.assertTrue(after_dl_home.data['is_downloaded'])
-        self.assertFalse(after_dl_home.data['show_download_action'])
+        self.assertEqual(after_dl_home.data['full_name'], 'Mohammed Mafaz T.S')
+        self.assertFalse(after_dl_home.data['can_generate'])
+        self.assertTrue(after_dl_home.data['can_download'])
+        self.assertTrue(after_dl_home.data['show_download_action'])
 
         record = CertificateRecord.objects.get(participant=self.user_a)
-        self.assertEqual(record.download_count, 1)
-        self.assertTrue(record.is_downloaded)
+        self.assertEqual(record.download_count, 3)
 
     def test_participant_cannot_access_another_participants_certificate(self):
         client_a = self._auth_client('a@jmc.edu.in')
@@ -188,7 +195,7 @@ class ConcurrentGenerationTests(APITransactionTestCase):
         self.assertIn(status.HTTP_201_CREATED, statuses)
         self.assertTrue(all(code in (status.HTTP_201_CREATED, status.HTTP_409_CONFLICT) for code in statuses))
 
-    def test_duplicate_concurrent_download_succeeds_only_once(self):
+    def test_concurrent_repeat_downloads_all_succeed_with_identical_pdf(self):
         login_client = APIClient()
         login_res = login_client.post(
             '/api/login/',
@@ -203,15 +210,15 @@ class ConcurrentGenerationTests(APITransactionTestCase):
         def attempt_download(_):
             c = APIClient()
             c.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
-            return c.get('/api/certificate/download/').status_code
+            res = c.get('/api/certificate/download/')
+            return (res.status_code, res.content)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            statuses = list(pool.map(attempt_download, range(2)))
+            results = list(pool.map(attempt_download, range(2)))
 
-        self.assertEqual(statuses.count(status.HTTP_200_OK), 1)
-        self.assertEqual(statuses.count(status.HTTP_409_CONFLICT), 1)
-        record = CertificateRecord.objects.get(participant=self.user)
-        self.assertEqual(record.download_count, 1)
+        self.assertTrue(all(code == status.HTTP_200_OK for code, _ in results))
+        self.assertEqual(results[0][1], results[1][1])
+        self.assertEqual(CertificateRecord.objects.filter(participant=self.user).count(), 1)
 
 
 class AdminCertificateGenerationTests(APITestCase):
